@@ -5,6 +5,8 @@
  * - 响应按统一业务结构 `{code, msg, data, trace_id}` 解析，业务码非 0 抛错。
  */
 
+import { getAccessToken } from './tokenStore'
+
 /** 统一业务响应结构。 */
 export interface ApiEnvelope<T> {
   code: number
@@ -41,7 +43,7 @@ export interface ClientDeps {
 
 export const clientDeps: ClientDeps = {
   fetchImpl: (...args) => fetch(...args),
-  getAccessToken: () => null,
+  getAccessToken,
 }
 
 /** 发起管理面请求并解析业务响应。 */

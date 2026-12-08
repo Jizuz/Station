@@ -24,32 +24,49 @@ export function ChangePasswordPage({ onDone }: { onDone?: () => void }) {
   }
 
   return (
-    <main className="page">
-      <h1>修改初始口令</h1>
-      <form onSubmit={onSubmit}>
-        <label>
-          原口令
-          <input
-            type="password"
-            value={oldPassword}
-            onChange={(e) => setOldPassword(e.target.value)}
-            autoComplete="current-password"
-          />
-        </label>
-        <label>
-          新口令
-          <input
-            type="password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            autoComplete="new-password"
-          />
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={loading}>
-          {loading ? '提交中…' : '提交'}
-        </button>
-      </form>
+    <main className="gate">
+      <div className="gate-card">
+        <div className="gate-head">
+          <span className="gate-mark" aria-hidden="true">
+            St
+          </span>
+          <h1 className="gate-title">修改初始口令</h1>
+          <p className="gate-sub">首次登录须先修改初始口令</p>
+        </div>
+
+        <form className="stack" onSubmit={onSubmit}>
+          <div className="field">
+            <label htmlFor="old-password">原口令</label>
+            <input
+              id="old-password"
+              type="password"
+              value={oldPassword}
+              onChange={(e) => setOldPassword(e.target.value)}
+              autoComplete="current-password"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="new-password">新口令</label>
+            <input
+              id="new-password"
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              autoComplete="new-password"
+            />
+          </div>
+
+          {error && (
+            <p className="alert" role="alert">
+              {error}
+            </p>
+          )}
+
+          <button className="btn btn-primary" type="submit" disabled={loading}>
+            {loading ? '提交中…' : '提交'}
+          </button>
+        </form>
+      </div>
     </main>
   )
 }

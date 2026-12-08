@@ -11,6 +11,7 @@ import {
   confirmHighRisk,
   createScope,
   fetchAudit,
+  fetchClients,
   fetchScopes,
 } from './admin'
 import { clientDeps } from './client'
@@ -110,6 +111,24 @@ describe('管理面请求', () => {
     const [url] = fetchImpl.mock.calls[0]
     expect(String(url)).toContain('/admin/audit/page')
     expect(String(url)).toContain('highRisk=true')
+  })
+
+  it('客户端列表：后端返回数组（非分页），直接消费', async () => {
+    clientDeps.fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        code: 0,
+        msg: 'ok',
+        data: [{ id: 1, client_id: 'station', client_name: 'Station 用户中心门户' }],
+      }),
+    }) as unknown as typeof fetch
+
+    const clients = await fetchClients()
+
+    expect(Array.isArray(clients)).toBe(true)
+    expect(clients).toHaveLength(1)
+    expect(clients[0].client_id).toBe('station')
   })
 
   it('角色 scope 绑定走对应端点', async () => {

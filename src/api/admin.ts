@@ -6,7 +6,15 @@
  */
 
 import { api } from '../config'
-import { BizError, getJson, postJson } from './client'
+import { parseMustChangePwd } from '../auth/token'
+import {
+  BIZ_FORBIDDEN,
+  BIZ_PASSWORD_CHANGE_REQUIRED,
+  BizError,
+  clientDeps,
+  getJson,
+  postJson,
+} from './client'
 import type { SessionFacts } from '../auth/session'
 
 /** 分页数据。 */
@@ -145,8 +153,9 @@ export function bindRoleScopes(
 }
 
 /** 客户端列表。 */
-export function fetchClients(): Promise<Page<AdminClient>> {
-  return getJson<Page<AdminClient>>(api.admin.clientPage)
+export function fetchClients(): Promise<AdminClient[]> {
+  // 后端 /admin/client/page 返回**列表**（非分页对象）
+  return getJson<AdminClient[]>(api.admin.clientPage)
 }
 
 /** 审计检索。 */
@@ -179,12 +188,20 @@ export function changePassword(
  * 成功 → 会话就绪。**不依赖 Cookie 读取**（AS 会话 Cookie 是 HttpOnly）。
  */
 export async function probeSession(): Promise<SessionFacts> {
+  // 令牌带首登强制改密标记 → 主动跳改密页（不等管理写操作被 40302 拒绝才发现）
+  if (parseMustChangePwd(clientDeps.getAccessToken())) {
+    return { authenticated: true, mustChangePassword: true }
+  }
   try {
     await fetchUsers()
     return { authenticated: true, mustChangePassword: false }
   } catch (error) {
-    if (error instanceof BizError && error.code === 40302) {
+    if (error instanceof BizError && error.code === BIZ_PASSWORD_CHANGE_REQUIRED) {
       return { authenticated: true, mustChangePassword: true }
+    }
+    if (error instanceof BizError && error.code === BIZ_FORBIDDEN) {
+      // 令牌有效但无管理 scope——已登录（页面据业务码提示权限不足），不是未登录
+      return { authenticated: true, mustChangePassword: false }
     }
     return { authenticated: false, mustChangePassword: false }
   }

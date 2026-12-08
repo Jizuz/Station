@@ -6,7 +6,7 @@
  * - 口令**只提交给用户中心**——不落任何第三方。
  */
 import { describe, expect, it, vi } from 'vitest'
-import { isValidMobile, submitCredentials } from './portal'
+import { isValidAccount, submitCredentials } from './portal'
 
 describe('登录门户', () => {
   it('提交凭据到网关 /portal/login，成功即建立 AS 会话', async () => {
@@ -44,9 +44,33 @@ describe('登录门户', () => {
     ).rejects.toThrow('手机号或密码错误')
   })
 
-  it('手机号格式校验（11 位）', () => {
-    expect(isValidMobile('13800000001')).toBe(true)
-    expect(isValidMobile('1380000000')).toBe(false)
-    expect(isValidMobile('abcdefghijk')).toBe(false)
+  it('AS 成功时以 302 回跳（opaque redirect）：视为登录成功', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({
+      type: 'opaqueredirect',
+      ok: false,
+      status: 0,
+      json: async () => {
+        throw new Error('空响应体')
+      },
+    })
+
+    await expect(
+      submitCredentials(
+        { mobile: '13800000001', password: 'pass1234' },
+        { fetchImpl: fetchImpl as unknown as typeof fetch },
+      ),
+    ).resolves.toBeUndefined()
+
+    const [, init] = fetchImpl.mock.calls[0]
+    // 手动重定向：不跟着 AS 回跳；携带凭据：AS 会话 Cookie 落当前源
+    expect(init.redirect).toBe('manual')
+    expect(init.credentials).toBe('include')
+  })
+
+  it('账号校验：非空即可（手机号或系统账号名，如 admin）', () => {
+    expect(isValidAccount('13800000001')).toBe(true)
+    expect(isValidAccount('admin')).toBe(true)
+    expect(isValidAccount('')).toBe(false)
+    expect(isValidAccount('   ')).toBe(false)
   })
 })

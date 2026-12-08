@@ -4,11 +4,17 @@
  * 所有接口**一律经 DubheHub 网关**（:19080）进入：
  * - 登录门户提交 → `/portal/login`（网关直通限流 → user-center）；
  * - 管理面 → `/admin/**`（网关 auth 模式：RS256/JWKS 验签后注入身份头）。
+ *
+ * **开发期同源代理**（默认）：浏览器只与 Station 自己的源（:5174）交互，
+ * 由 Vite 代理把 `/gw/**`（剥离前缀）转发到网关——这样 AS 会话 Cookie 落**同源**
+ * （免受第三方 Cookie 策略影响），也免跨域。
+ * 生产构建则走构建期注入的网关地址（`VITE_API_BASE_URL`）。
  */
 
-/** 网关根地址（构建期注入）。 */
-export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:19080'
+/** 网关根地址（生产/直连；开发期默认同源相对路径，由 Vite 代理转发）。 */
+export const API_BASE_URL = import.meta.env.DEV
+  ? (import.meta.env.VITE_DEV_API_PREFIX ?? '/gw')
+  : (import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:19080')
 
 /** 接口地址 */
 export const api = {
@@ -18,6 +24,7 @@ export const api = {
   oidc: {
     authorize: `${API_BASE_URL.replace(/\/$/, '')}/oauth/authorize`,
     token: `${API_BASE_URL.replace(/\/$/, '')}/oauth/token`,
+    revoke: `${API_BASE_URL.replace(/\/$/, '')}/oauth/revoke`,
     logout: `${API_BASE_URL.replace(/\/$/, '')}/oauth/logout`,
   },
   admin: {
@@ -41,14 +48,24 @@ export const api = {
   },
 } as const
 
-/** OIDC 客户端配置（管理台自身也是 RP：授权码 + PKCE）。 */
+/** 应用级配置。 */
+export const app = {
+  /** 授权回调路径（与用户中心 sys_client 登记的 redirect_uri 一致）。 */
+  callbackPath: '/callback',
+} as const
+
+/**
+ * OIDC 客户端配置（管理台自身也是 RP：授权码 + PKCE）。
+ *
+ * **公共客户端**：只凭 client_id + PKCE 认证——密钥若进浏览器产物，
+ * 任何人取到产物即可冒充客户端（design D29）。
+ */
 export const oidc = {
   clientId: import.meta.env.VITE_OIDC_CLIENT_ID ?? 'station',
-  clientSecret: import.meta.env.VITE_OIDC_CLIENT_SECRET ?? '',
   scope: 'openid',
   redirectUri:
     import.meta.env.VITE_OIDC_REDIRECT_URI ??
     (typeof window !== 'undefined'
-      ? `${window.location.origin}/callback`
-      : '/callback'),
+      ? `${window.location.origin}${app.callbackPath}`
+      : app.callbackPath),
 } as const

@@ -53,7 +53,21 @@ export async function submitCredentials(
       mobile: credentials.mobile,
       password: credentials.password,
     }).toString(),
+    // AS 成功时以 **302 回跳**（续签挂起的授权请求 / 回跳 "/"）：
+    // - 手动重定向：不让 fetch 跟着跳走（跳到授权码或 RP 回调会丢结果）；
+    // - 携带凭据：AS 会话 Cookie 落当前源（授权端点要读得到自己的会话）。
+    credentials: 'include',
+    redirect: 'manual',
   })
+
+  // 302 / opaque redirect（status 0）＝ AS 已回跳＝登录成功（响应体不可读）。
+  if (
+    response.type === 'opaqueredirect' ||
+    response.status === 0 ||
+    response.status === 302
+  ) {
+    return
+  }
 
   let payload: LoginEnvelope | null = null
   try {
@@ -68,7 +82,12 @@ export async function submitCredentials(
   }
 }
 
-/** 手机号格式校验（与既有前端口径一致）。 */
-export function isValidMobile(mobile: string): boolean {
-  return /^1\d{10}$/.test(mobile.trim())
+/**
+ * 账号格式校验：**非空即可**。
+ *
+ * 账号可以是手机号（未注册将自助建户），也可以是系统内置账号名（如 `admin`）——
+ * 格式是否合法由**服务端**裁定（未登记的非手机号账号返回 40106，不建垃圾账号）。
+ */
+export function isValidAccount(account: string): boolean {
+  return account.trim().length > 0
 }
