@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { startLogin } from '../api/auth'
 import { isValidAccount, submitCredentials } from '../api/portal'
+import { extractReturnUrl } from '../api/portalReturn'
+import { GATEWAY_ORIGIN } from '../config'
 
 /**
  * 登录门户（SSO 入口）。
@@ -26,7 +28,15 @@ export function LoginPage() {
     try {
       // 1) 凭据提交给用户中心（经网关 /portal/**）→ 建立 AS 会话；
       await submitCredentials({ mobile: mobile.trim(), password })
-      // 2) 跳授权端点换授权码（PKCE）→ 回跳 /callback 兑换令牌。
+      // 2) 被别处发起（?return=<原授权请求地址>）时，**回到那个授权请求**——
+      //    AS 续签后给发起方签发授权码，浏览器随之回到发起方的 /callback。
+      //    没有 return（直接访问本门户）→ 走 Station 自己的授权码流程。
+      const returnUrl = extractReturnUrl(window.location.search, GATEWAY_ORIGIN)
+      if (returnUrl) {
+        window.location.href = returnUrl
+        return
+      }
+      // 3) 跳授权端点换授权码（PKCE）→ 回跳 /callback 兑换令牌。
       //    未登录态由 AS 侧拦截并续签，不必在此自行判断。
       await startLogin()
     } catch (err) {

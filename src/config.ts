@@ -16,6 +16,17 @@ export const API_BASE_URL = import.meta.env.DEV
   ? (import.meta.env.VITE_DEV_API_PREFIX ?? '/gw')
   : (import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:19080')
 
+/**
+ * 网关 origin（**回跳白名单**）。
+ *
+ * 登录门户被 302 进来时带着 `?return=<原授权请求地址>`；登录成功后只能跳回
+ * 网关 origin 内的授权端点，其余一律忽略——`return` 是开放重定向面。
+ * 开发期取 Vite 代理的目标（真实网关地址），生产取 VITE_API_BASE_URL。
+ */
+export const GATEWAY_ORIGIN = import.meta.env.DEV
+  ? (import.meta.env.VITE_DEV_PROXY_TARGET ?? 'http://127.0.0.1:19080')
+  : (import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:19080')
+
 /** 接口地址 */
 export const api = {
   /** 登录门户提交（建立 AS 会话；登录即注册在用户中心侧完成） */
